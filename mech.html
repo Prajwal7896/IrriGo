@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AeroFlow Pro | IoT Digital Twin</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+
+        @keyframes pulse-wire {
+            0% { stroke-dashoffset: 20; opacity: 0.3; }
+            50% { opacity: 1; }
+            100% { stroke-dashoffset: 0; opacity: 0.3; }
+        }
+        .wire-active {
+            stroke-dasharray: 4;
+            animation: pulse-wire 1s linear infinite;
+        }
+        
+        .arduino-led {
+            transition: all 0.2s;
+            box-shadow: 0 0 0px rgba(52, 211, 153, 0);
+        }
+        .led-on {
+            background-color: #34d399 !important;
+            box-shadow: 0 0 10px #34d399;
+        }
+
+        @keyframes water-flow {
+            to { stroke-dashoffset: -20; }
+        }
+        .pipe-flow {
+            stroke-dasharray: 5;
+            animation: water-flow 1s linear infinite;
+        }
+
+        .farm-grid {
+            background-image: radial-gradient(#e2e8f0 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        /* LCD Screen Glow */
+        .lcd-glow {
+            text-shadow: 0 0 5px rgba(34, 197, 94, 0.5);
+        }
+
+        /* Tooltip style */
+        .hw-tooltip {
+            visibility: hidden;
+            position: absolute;
+            background: #1e293b;
+            color: #fff;
+            padding: 5px 10px;
+            border-radius: 6px;
+            font-size: 10px;
+            z-index: 50;
+            border: 1px solid #334155;
+            pointer-events: none;
+            white-space: nowrap;
+        }
+        .hw-element:hover .hw-tooltip {
+            visibility: visible;
+        }
+    </style>
+</head>
+<body class="bg-[#0f172a] text-slate-200 min-h-screen p-4 md:p-8">
+    <a href="/dashboard" class="px-8 py-4 text-sm md:text-base bg-blue-600 text-white font-black rounded-2xl shadow-lg shadow-blue-900/40 hover:bg-blue-500 hover:scale-105 transition-all">
+        DEPLOYED MODEL
+    </a>
+    <div class="max-w-7xl mx-auto">
+        <header class="flex flex-col lg:flex-row justify-between items-start lg:items-center mb-8 gap-6 border-b border-slate-800 pb-8">
+            <div class="flex items-center gap-5">
+                <div class="relative">
+                    <div class="absolute -inset-1 bg-blue-500 rounded-full blur opacity-25 animate-pulse"></div>
+                    <div class="relative p-4 bg-slate-900 border border-slate-700 rounded-2xl">
+                        <i data-lucide="microchip" class="w-8 h-8 text-blue-400"></i>
+                    </div>
+                </div>
+                <div>
+                    <h1 class="text-3xl font-black tracking-tighter uppercase text-white">AeroFlow <span class="text-blue-500">Pro</span></h1>
+                    <div class="flex items-center gap-2">
+                        <span class="flex h-2 w-2 rounded-full bg-green-500 animate-ping"></span>
+                        <p class="text-slate-500 text-[10px] font-bold tracking-widest uppercase">IoT Core v4.0 | Serial Port: COM3 (Active)</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-4">
+                <div class="bg-slate-900 border border-slate-800 p-2 rounded-xl flex items-center gap-3">
+                    <div class="text-right px-2">
+                        <p class="text-[9px] font-black text-slate-500 uppercase">System Mode</p>
+                        <p id="mode-status" class="text-xs font-bold text-blue-400">AI AUTO-LOGIC</p>
+                    </div>
+                    <button id="toggle-ai" class="w-12 h-6 bg-blue-600 rounded-full relative transition-all">
+                        <div id="toggle-knob" class="absolute right-1 top-1 w-4 h-4 bg-white rounded-full transition-all"></div>
+                    </button>
+                </div>
+                <button id="reset-btn" class="p-3 bg-slate-800 hover:bg-slate-700 rounded-xl transition-all">
+                    <i data-lucide="refresh-cw" class="w-5 h-5"></i>
+                </button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            
+            <div class="lg:col-span-7 space-y-6">
+                <div class="bg-slate-900 border border-slate-800 rounded-[2.5rem] p-8 relative overflow-hidden shadow-2xl">
+                    <div class="absolute top-0 right-0 p-6 opacity-20">
+                        <p class="mono text-[60px] font-black select-none uppercase">Digital Twin</p>
+                    </div>
+
+                    <h2 class="text-sm font-black text-slate-500 uppercase tracking-[0.2em] mb-10 flex items-center gap-2">
+                        <i data-lucide="layers" class="w-4 h-4"></i> Integrated Circuit Layer
+                    </h2>
+
+                    <div class="relative w-full aspect-[16/10] bg-slate-950 rounded-3xl border border-slate-800 shadow-inner p-4">
+                        <svg viewBox="0 0 800 500" class="w-full h-full">
+                            <defs>
+                                <filter id="glow">
+                                    <feGaussianBlur stdDeviation="2.5" result="coloredBlur"/>
+                                    <feMerge>
+                                        <feMergeNode in="coloredBlur"/><feMergeNode in="SourceGraphic"/>
+                                    </feMerge>
+                                </filter>
+                            </defs>
+
+                            <g class="hw-element">
+                                <rect x="250" y="100" width="300" height="220" rx="10" fill="#053a5f" stroke="#0a4e7a" stroke-width="2" />
+                                <text x="300" y="140" fill="white" font-family="monospace" font-size="14" font-weight="bold" opacity="0.5">ARDUINO UNO R3</text>
+                                <foreignObject x="300" y="110" width="100" height="40">
+                                    <div class="hw-tooltip">Main Processing Unit (ATmega328P)</div>
+                                </foreignObject>
+                            </g>
+                            
+                            <rect x="360" y="180" width="100" height="40" fill="#111" rx="2" /> <!-- IC -->
+                            <rect x="265" y="160" width="40" height="30" fill="#ccc" /> <!-- USB -->
+                            
+                            <g id="digital-pins" class="hw-element">
+                                <rect x="300" y="100" width="180" height="15" fill="#222" />
+                                <text x="305" y="95" fill="#64748b" font-size="8" font-family="monospace">DIGITAL (PWM~)</text>
+                                <circle id="pin-d8" cx="450" cy="107" r="3" fill="#444" />
+                                <text x="445" y="125" fill="#94a3b8" font-size="7">D8 (Pump)</text>
+                                <foreignObject x="450" y="70" width="100" height="40">
+                                    <div class="hw-tooltip">Pin D8: Digital Output (Relay Trigger)</div>
+                                </foreignObject>
+                            </g>
+
+                            <g id="analog-pins" class="hw-element">
+                                <rect x="400" y="305" width="100" height="15" fill="#222" />
+                                <text x="400" y="335" fill="#64748b" font-size="8" font-family="monospace">ANALOG IN</text>
+                                <circle id="pin-a0" cx="415" cy="312" r="3" fill="#444" />
+                                <circle id="pin-a1" cx="435" cy="312" r="3" fill="#444" />
+                                <text x="410" y="300" fill="#94a3b8" font-size="7">A0</text>
+                                <text x="430" y="300" fill="#94a3b8" font-size="7">A1</text>
+                                <foreignObject x="415" y="330" width="120" height="40">
+                                    <div class="hw-tooltip">A0/A1: Analog Inputs from Sensors</div>
+                                </foreignObject>
+                            </g>
+
+                            <g id="power-pins">
+                                <rect x="300" y="305" width="80" height="15" fill="#222" />
+                                <circle id="pin-5v" cx="330" cy="312" r="3" fill="#ef4444" />
+                                <circle id="pin-gnd" cx="350" cy="312" r="3" fill="#1e293b" />
+                            </g>
+
+                            <g class="hw-element">
+                                <rect x="600" y="80" width="80" height="60" fill="#064e3b" rx="5" />
+                                <text x="610" y="100" fill="white" font-size="8" font-weight="bold">RELAY MOD</text>
+                                <rect id="relay-switch" x="610" y="110" width="60" height="20" fill="#022c22" rx="2" />
+                                <circle id="relay-led" cx="660" cy="95" r="4" fill="#440000" />
+                                <foreignObject x="600" y="40" width="120" height="40">
+                                    <div class="hw-tooltip">Relay Module: Controls High-Power Pump</div>
+                                </foreignObject>
+                            </g>
+
+                            <g class="hw-element">
+                                <circle cx="720" cy="250" r="25" fill="#334155" />
+                                <rect x="705" y="235" width="30" height="30" fill="#475569" rx="2" />
+                                <text x="705" y="295" fill="white" font-size="10" font-weight="bold">PUMP</text>
+                                <foreignObject x="680" y="210" width="100" height="40">
+                                    <div class="hw-tooltip">Submersible Water Pump (12V)</div>
+                                </foreignObject>
+                            </g>
+
+                            <g id="sensor-A-hw" class="hw-element">
+                                <rect x="50" y="380" width="20" height="60" fill="#222" rx="2" /> 
+                                <rect x="40" y="360" width="40" height="30" fill="#1e293b" rx="2" />
+                                <text x="40" y="355" fill="#94a3b8" font-size="9">SENSOR A</text>
+                                <foreignObject x="40" y="320" width="120" height="40">
+                                    <div class="hw-tooltip">Capacitive Moisture Sensor (Farm A)</div>
+                                </foreignObject>
+                            </g>
+
+                            <g id="sensor-B-hw" class="hw-element">
+                                <rect x="150" y="380" width="20" height="60" fill="#222" rx="2" /> 
+                                <rect x="140" y="360" width="40" height="30" fill="#1e293b" rx="2" />
+                                <text x="140" y="355" fill="#94a3b8" font-size="9">SENSOR B</text>
+                                <foreignObject x="140" y="320" width="120" height="40">
+                                    <div class="hw-tooltip">Capacitive Moisture Sensor (Farm B)</div>
+                                </foreignObject>
+                            </g>
+
+                            <path d="M 60 360 L 60 320 L 415 320 L 415 315" fill="none" stroke="#fbbf24" stroke-width="2" id="wire-a0" class="opacity-40" />
+                            <path d="M 160 360 L 160 330 L 435 330 L 435 315" fill="none" stroke="#f59e0b" stroke-width="2" id="wire-a1" class="opacity-40" />
+                            <path d="M 450 100 L 450 60 L 640 60 L 640 80" fill="none" stroke="#ec4899" stroke-width="2" id="wire-relay" class="opacity-40" />
+                            
+                            <path d="M 720 225 L 720 50 L 100 50 L 100 380" fill="none" stroke="#334155" stroke-width="8" />
+                            <path id="water-pipe-main" d="M 720 225 L 720 50 L 100 50 L 100 380" fill="none" stroke="#60a5fa" stroke-width="4" class="hidden" />
+                        </svg>
+                    </div>
+
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mt-8">
+                        <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800">
+                            <p class="text-[9px] font-bold text-slate-500 uppercase mb-1">A0 Analog Read</p>
+                            <p id="raw-a0" class="mono text-xl font-bold text-yellow-500">512</p>
+                        </div>
+                        <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800">
+                            <p class="text-[9px] font-bold text-slate-500 uppercase mb-1">A1 Analog Read</p>
+                            <p id="raw-a1" class="mono text-xl font-bold text-orange-500">512</p>
+                        </div>
+                        <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800">
+                            <p class="text-[9px] font-bold text-slate-500 uppercase mb-1">D8 Output</p>
+                            <p id="relay-status" class="mono text-xl font-bold text-slate-600">LOW</p>
+                        </div>
+                        <div class="bg-slate-950 p-4 rounded-2xl border border-slate-800">
+                            <p class="text-[9px] font-bold text-slate-500 uppercase mb-1">Power Draw</p>
+                            <p id="power-draw" class="mono text-xl font-bold text-emerald-500">45mA</p>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div class="bg-slate-900 border border-slate-800 rounded-[2rem] p-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-black text-xs uppercase tracking-widest text-slate-400">Farm Sector Alpha</h3>
+                            <i data-lucide="sprout" class="text-emerald-500 w-4 h-4"></i>
+                        </div>
+                        <div class="h-32 rounded-2xl bg-[#2d1d14] relative overflow-hidden farm-grid border-b-8 border-[#1a110c]">
+                            <div id="soil-a" class="absolute bottom-0 w-full bg-blue-500/20 transition-all duration-1000" style="height: 50%"></div>
+                        </div>
+                        <div class="mt-4 flex justify-between items-end">
+                            <div>
+                                <p class="text-[10px] text-slate-500 font-bold uppercase">Moisture Level</p>
+                                <p id="perc-a" class="text-2xl font-black text-white">50%</p>
+                            </div>
+                            <div id="flow-indicator-a" class="hidden text-blue-400 flex items-center gap-1">
+                                <i data-lucide="droplets" class="w-4 h-4 animate-bounce"></i>
+                                <span class="text-[10px] font-bold uppercase">Flow Active</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-900 border border-slate-800 rounded-[2rem] p-6">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="font-black text-xs uppercase tracking-widest text-slate-400">Farm Sector Beta</h3>
+                            <i data-lucide="sprout" class="text-emerald-500 w-4 h-4"></i>
+                        </div>
+                        <div class="h-32 rounded-2xl bg-[#2d1d14] relative overflow-hidden farm-grid border-b-8 border-[#1a110c]">
+                            <div id="soil-b" class="absolute bottom-0 w-full bg-blue-500/20 transition-all duration-1000" style="height: 50%"></div>
+                        </div>
+                        <div class="mt-4 flex justify-between items-end">
+                            <div>
+                                <p class="text-[10px] text-slate-500 font-bold uppercase">Moisture Level</p>
+                                <p id="perc-b" class="text-2xl font-black text-white">50%</p>
+                            </div>
+                            <div id="flow-indicator-b" class="hidden text-blue-400 flex items-center gap-1">
+                                <i data-lucide="droplets" class="w-4 h-4 animate-bounce"></i>
+                                <span class="text-[10px] font-bold uppercase">Flow Active</span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="lg:col-span-5 space-y-6">
+                <div class="bg-slate-900 border border-slate-800 rounded-[2.5rem] p-8 shadow-2xl h-full flex flex-col">
+                    <div class="flex items-center justify-between mb-8">
+                        <h2 class="text-sm font-black text-slate-500 uppercase tracking-widest flex items-center gap-2">
+                            <i data-lucide="terminal" class="w-4 h-4 text-blue-500"></i> AI Decision Engine
+                        </h2>
+                        <div class="flex gap-1">
+                            <div class="w-2 h-2 rounded-full bg-red-500"></div>
+                            <div class="w-2 h-2 rounded-full bg-yellow-500"></div>
+                            <div class="w-2 h-2 rounded-full bg-green-500"></div>
+                        </div>
+                    </div>
+
+                    <div class="bg-black rounded-2xl p-6 mb-6 mono text-[11px] leading-relaxed border border-slate-800 relative">
+                        <div class="absolute top-2 right-4 text-[9px] text-slate-600 font-bold uppercase">Smart_Control.ino</div>
+                        <p class="text-blue-400">void <span class="text-emerald-400">update_iot_logic()</span> {</p>
+                        <p class="pl-4 text-slate-500">// Read Soil Moisture Probes</p>
+                        <p class="pl-4 text-white">int rawVal = analogRead(A0);</p>
+                        <p class="pl-4 text-slate-500 mt-2">// AI Threshold: 400 (39% Moisture)</p>
+                        <p id="code-line-logic" class="pl-4 text-yellow-200 bg-yellow-500/10 rounded">if (rawVal > 400) digitalWrite(8, HIGH);</p>
+                        <p class="text-blue-400">}</p>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-4 mb-8">
+                        <div class="bg-slate-800/50 p-5 rounded-3xl border border-slate-700">
+                            <div class="flex items-center gap-2 text-blue-400 mb-2">
+                                <i data-lucide="zap" class="w-4 h-4"></i>
+                                <span class="text-[10px] font-black uppercase">System Health</span>
+                            </div>
+                            <div class="text-2xl font-black">Optimal</div>
+                        </div>
+                        <div class="bg-slate-800/50 p-5 rounded-3xl border border-slate-700">
+                            <div class="flex items-center gap-2 text-emerald-400 mb-2">
+                                <i data-lucide="droplet" class="w-4 h-4"></i>
+                                <span class="text-[10px] font-black uppercase">Water Saved</span>
+                            </div>
+                            <div class="text-2xl font-black">15%</div>
+                        </div>
+                    </div>
+
+                    <div class="flex-grow flex flex-col min-h-[200px]">
+                        <h3 class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4">IoT Serial Port Monitor</h3>
+                        <div id="serial-monitor" class="bg-slate-950 rounded-2xl p-4 flex-grow mono text-[10px] text-emerald-500/80 space-y-2 overflow-y-auto max-h-[300px] shadow-inner border border-slate-800">
+                            <!-- Logs go here -->
+                        </div>
+                    </div>
+
+                    <div class="mt-8 pt-6 border-t border-slate-800 flex gap-4">
+                        <button id="rain-btn" class="flex-grow flex items-center justify-center gap-2 py-4 rounded-2xl bg-slate-800 hover:bg-blue-900 transition-all font-bold text-xs uppercase tracking-widest border border-slate-700 group">
+                            <i data-lucide="cloud-rain" class="w-4 h-4 text-blue-400 group-hover:scale-110 transition-transform"></i> Trigger Rain
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer class="mt-12 text-center pb-8">
+            <p class="text-slate-600 text-[9px] font-bold tracking-[0.3em] uppercase">Hardware-AI Hybrid Architecture | IoT Simulation Core</p>
+        </footer>
+    </div>
+
+    <script>
+        let isAiMode = true;
+        let isRaining = false;
+        let activeFarm = 'none';
+        
+        let rawA0 = 600; 
+        let rawA1 = 700;
+        const THRESHOLD_RAW = 400;
+
+        const pinD8 = document.getElementById('pin-d8');
+        const relayLed = document.getElementById('relay-led');
+        const waterPipe = document.getElementById('water-pipe-main');
+        const wireRelay = document.getElementById('wire-relay');
+        const wireA0 = document.getElementById('wire-a0');
+        const wireA1 = document.getElementById('wire-a1');
+
+        function mainLoop() {
+            if (isRaining) {
+                rawA0 = Math.max(200, rawA0 - 4);
+                rawA1 = Math.max(200, rawA1 - 4);
+            } else {
+                rawA0 = Math.min(1023, rawA0 + 0.5);
+                rawA1 = Math.min(1023, rawA1 + 0.5);
+            }
+
+            if (isAiMode) {
+                if (isRaining) {
+                    activeFarm = 'none';
+                } else if (rawA0 > 650) {
+                    activeFarm = 'A';
+                } else if (rawA1 > 650) {
+                    activeFarm = 'B';
+                } else {
+                    activeFarm = 'none';
+                }
+            }
+
+            if (activeFarm === 'A') rawA0 = Math.max(250, rawA0 - 10);
+            if (activeFarm === 'B') rawA1 = Math.max(250, rawA1 - 10);
+
+            syncUI();
+        }
+
+        function syncUI() {
+            // Raw Readings
+            document.getElementById('raw-a0').innerText = Math.round(rawA0);
+            document.getElementById('raw-a1').innerText = Math.round(rawA1);
+
+            // Percentages (Mapping 1023->0% to 200->100% approximately)
+            const percA = Math.round(Math.max(0, Math.min(100, (1023 - rawA0) / 8)));
+            const percB = Math.round(Math.max(0, Math.min(100, (1023 - rawA1) / 8)));
+
+            document.getElementById('perc-a').innerText = percA + "%";
+            document.getElementById('perc-b').innerText = percB + "%";
+            document.getElementById('soil-a').style.height = percA + "%";
+            document.getElementById('soil-b').style.height = percB + "%";
+
+            // Power Consumption Simulation
+            const isPumpOn = activeFarm !== 'none';
+            document.getElementById('power-draw').innerText = isPumpOn ? "240mA" : "45mA";
+            document.getElementById('relay-status').innerText = isPumpOn ? "HIGH" : "LOW";
+            document.getElementById('relay-status').className = `mono text-xl font-bold ${isPumpOn ? 'text-pink-500' : 'text-slate-600'}`;
+
+            // Hardware SVG Visuals
+            if (isPumpOn) {
+                pinD8.setAttribute('fill', '#ec4899');
+                relayLed.setAttribute('fill', '#ef4444');
+                waterPipe.classList.remove('hidden');
+                waterPipe.classList.add('pipe-flow');
+                wireRelay.classList.add('wire-active', 'opacity-100');
+            } else {
+                pinD8.setAttribute('fill', '#444');
+                relayLed.setAttribute('fill', '#440000');
+                waterPipe.classList.add('hidden');
+                waterPipe.classList.remove('pipe-flow');
+                wireRelay.classList.remove('wire-active', 'opacity-100');
+            }
+
+            // Sensor Wire Glows
+            if (rawA0 > 650) wireA0.classList.add('wire-active', 'opacity-100');
+            else wireA0.classList.remove('wire-active', 'opacity-100');
+
+            if (rawA1 > 650) wireA1.classList.add('wire-active', 'opacity-100');
+            else wireA1.classList.remove('wire-active', 'opacity-100');
+
+            document.getElementById('flow-indicator-a').style.display = activeFarm === 'A' ? 'flex' : 'none';
+            document.getElementById('flow-indicator-b').style.display = activeFarm === 'B' ? 'flex' : 'none';
+
+            const codeLine = document.getElementById('code-line-logic');
+            if (activeFarm === 'A') {
+                codeLine.innerText = `if (analogRead(A0) > 650) digitalWrite(8, HIGH); // SECTOR A ACTIVE`;
+                codeLine.className = "pl-4 text-pink-300 bg-pink-500/20 rounded font-bold";
+            } else if (activeFarm === 'B') {
+                codeLine.innerText = `else if (analogRead(A1) > 650) digitalWrite(8, HIGH); // SECTOR B ACTIVE`;
+                codeLine.className = "pl-4 text-blue-300 bg-blue-500/20 rounded font-bold";
+            } else {
+                codeLine.innerText = `digitalWrite(8, LOW); // System Balanced`;
+                codeLine.className = "pl-4 text-slate-500 bg-slate-800/20 rounded italic";
+            }
+        }
+
+        function addLog(msg) {
+            const monitor = document.getElementById('serial-monitor');
+            const p = document.createElement('p');
+            const time = new Date().toLocaleTimeString('en-US', { hour12: false });
+            p.innerHTML = `<span class="text-slate-600">[${time}]</span> ${msg}`;
+            monitor.prepend(p);
+            if (monitor.children.length > 20) monitor.lastChild.remove();
+        }
+
+        document.getElementById('toggle-ai').addEventListener('click', () => {
+            isAiMode = !isAiMode;
+            const btn = document.getElementById('toggle-ai');
+            const knob = document.getElementById('toggle-knob');
+            const text = document.getElementById('mode-status');
+            if (isAiMode) {
+                btn.classList.add('bg-blue-600'); btn.classList.remove('bg-slate-700');
+                knob.style.right = '4px'; knob.style.left = 'auto';
+                text.innerText = 'AI AUTO-LOGIC';
+                addLog("AI: Autonomous Mode Engaged.");
+            } else {
+                btn.classList.remove('bg-blue-600'); btn.classList.add('bg-slate-700');
+                knob.style.left = '4px'; knob.style.right = 'auto';
+                text.innerText = 'MANUAL OVERRIDE';
+                addLog("Warning: Manual control enabled.");
+            }
+        });
+
+        document.getElementById('rain-btn').addEventListener('click', () => {
+            isRaining = !isRaining;
+            const btn = document.getElementById('rain-btn');
+            if (isRaining) {
+                btn.classList.add('bg-blue-900', 'border-blue-400');
+                addLog("Weather: Precipitation detected. Pausing irrigation cycles.");
+            } else {
+                btn.classList.remove('bg-blue-900', 'border-blue-400');
+                addLog("Weather: Clear sky. Resuming standard monitoring.");
+            }
+        });
+
+        document.getElementById('reset-btn').addEventListener('click', () => {
+            rawA0 = 512; rawA1 = 512; activeFarm = 'none';
+            addLog("System: Rebooting IoT Core...");
+            setTimeout(() => addLog("System: Normal Operation Resumed."), 500);
+        });
+
+        lucide.createIcons();
+        setInterval(mainLoop, 200);
+        addLog("AeroFlow IoT v4.0.0 Online.");
+        addLog("Serial Communication established on COM3.");
+    </script>
+</body>
+</html>
