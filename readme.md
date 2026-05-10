@@ -3,8 +3,6 @@
 ## 🚀 Executive Summary
 An AI-powered Smart Irrigation System that predicts irrigation requirements using real-time environmental and soil sensor data. The system optimizes water usage, improves crop yield, and enables data-driven smart agriculture.
 
-Designed with **end-to-end ML pipeline + production-grade Flask deployment + UI dashboard**, this project demonstrates real-world AI engineering capability suitable for **₹1 Cr+ AI/ML roles**.
-
 ---
 
 ## 🎯 Problem Statement
