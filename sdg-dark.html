@@ -62,7 +62,6 @@
 </head>
 <body class="text-slate-200">
 
-    <!-- Top Navbar -->
     <nav class="glass-card sticky top-0 z-50 px-6 py-4 flex justify-between items-center">
         <div class="flex items-center space-x-2">
             <div class="bg-emerald-500 p-2 rounded-lg">
@@ -81,7 +80,6 @@
     </nav>
 
     <div class="flex">
-        <!-- Sidebar -->
         <aside class="hidden lg:flex flex-col w-64 h-[calc(100vh-76px)] glass-card mt-4 ml-4 rounded-xl p-4 space-y-2">
             <a href="#" class="flex items-center space-x-3 bg-emerald-500/20 text-emerald-400 p-3 rounded-lg">
                 <i class="fas fa-th-large"></i>
@@ -100,7 +98,6 @@
             </div>
         </aside>
 
-        <!-- Main Content -->
         <main class="flex-1 p-4 md:p-8">
             <div class="max-w-4xl mx-auto">
                 
@@ -109,7 +106,6 @@
                     <p class="text-slate-400">Monitor your field and optimize water usage with real-time AI predictions.</p>
                 </header>
 
-                <!-- Irrigation Prediction Card -->
                 <div class="glass-card rounded-2xl p-6 md:p-8 mb-8">
                     <div class="flex items-center space-x-3 mb-6">
                         <i class="fas fa-brain text-emerald-400 text-2xl"></i>
@@ -117,35 +113,30 @@
                     </div>
 
                     <form id="predictionForm" class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <!-- Temperature -->
                         <div class="space-y-2">
                             <label class="text-sm text-slate-400 font-medium">Temperature (°C)</label>
                             <input type="number" step="0.1" name="temperature" required placeholder="e.g. 28.5"
                                 class="form-input w-full p-3 rounded-xl text-white">
                         </div>
 
-                        <!-- Humidity -->
                         <div class="space-y-2">
                             <label class="text-sm text-slate-400 font-medium">Humidity (%)</label>
                             <input type="number" step="0.1" name="humidity" required placeholder="e.g. 65"
                                 class="form-input w-full p-3 rounded-xl text-white">
                         </div>
 
-                        <!-- Rainfall -->
                         <div class="space-y-2">
                             <label class="text-sm text-slate-400 font-medium">Rainfall (mm)</label>
                             <input type="number" step="0.1" name="rainfall" required placeholder="e.g. 0.5"
                                 class="form-input w-full p-3 rounded-xl text-white">
                         </div>
 
-                        <!-- Soil Moisture Valley -->
                         <div class="space-y-2">
                             <label class="text-sm text-slate-400 font-medium">Soil Moisture (Valley)</label>
                             <input type="number" step="0.1" name="soil_moisture_valley" required placeholder="0-100"
                                 class="form-input w-full p-3 rounded-xl text-white">
                         </div>
 
-                        <!-- Soil Moisture Ridge -->
                         <div class="space-y-2 md:col-span-2">
                             <label class="text-sm text-slate-400 font-medium">Soil Moisture (Ridge)</label>
                             <input type="number" step="0.1" name="soil_moisture_ridge" required placeholder="0-100"
@@ -161,7 +152,6 @@
                         </div>
                     </form>
 
-                    <!-- Result Box -->
                     <div id="resultBox" class="prediction-box mt-8 p-6 rounded-xl border flex items-start space-x-4">
                         <div id="resultIcon" class="text-3xl"></div>
                         <div>
@@ -171,7 +161,6 @@
                     </div>
                 </div>
 
-                <!-- Secondary Dashboard Stats (Optional/Mock) -->
                 <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                     <div class="glass-card p-6 rounded-xl">
                         <p class="text-slate-400 text-sm mb-1">Water Saved</p>
@@ -201,7 +190,6 @@
         form.addEventListener('submit', async (e) => {
             e.preventDefault();
 
-            // Reset UI
             resultBox.style.display = 'none';
             submitBtn.disabled = true;
             btnLoading.classList.remove('hidden');
@@ -241,19 +229,15 @@
 
             const msg = message.toLowerCase();
             
-            // Reset styles
             resultBox.className = "prediction-box mt-8 p-6 rounded-xl border flex items-start space-x-4 ";
             
             if (msg.includes("on") || msg.includes("active") || msg.includes("positive")) {
-                // Green: Irrigation ON
                 resultBox.classList.add("bg-emerald-500/10", "border-emerald-500/30", "text-emerald-400");
                 resultIcon.innerHTML = '💧';
             } else if (msg.includes("stopped") || msg.includes("off") || msg.includes("error")) {
-                // Red: Stopped
                 resultBox.classList.add("bg-red-500/10", "border-red-500/30", "text-red-400");
                 resultIcon.innerHTML = '🚫';
             } else {
-                // Yellow: Standby
                 resultBox.classList.add("bg-amber-500/10", "border-amber-500/30", "text-amber-400");
                 resultIcon.innerHTML = '⏳';
             }
