@@ -44,12 +44,10 @@
             background-size: 20px 20px;
         }
 
-        /* LCD Screen Glow */
         .lcd-glow {
             text-shadow: 0 0 5px rgba(34, 197, 94, 0.5);
         }
 
-        /* Tooltip style */
         .hw-tooltip {
             visibility: hidden;
             position: absolute;
@@ -137,8 +135,8 @@
                                 </foreignObject>
                             </g>
                             
-                            <rect x="360" y="180" width="100" height="40" fill="#111" rx="2" /> <!-- IC -->
-                            <rect x="265" y="160" width="40" height="30" fill="#ccc" /> <!-- USB -->
+                            <rect x="360" y="180" width="100" height="40" fill="#111" rx="2" />
+                            <rect x="265" y="160" width="40" height="30" fill="#ccc" /> 
                             
                             <g id="digital-pins" class="hw-element">
                                 <rect x="300" y="100" width="180" height="15" fill="#222" />
@@ -320,7 +318,6 @@
                     <div class="flex-grow flex flex-col min-h-[200px]">
                         <h3 class="text-[10px] font-black text-slate-500 uppercase tracking-widest mb-4">IoT Serial Port Monitor</h3>
                         <div id="serial-monitor" class="bg-slate-950 rounded-2xl p-4 flex-grow mono text-[10px] text-emerald-500/80 space-y-2 overflow-y-auto max-h-[300px] shadow-inner border border-slate-800">
-                            <!-- Logs go here -->
                         </div>
                     </div>
 
@@ -382,11 +379,9 @@
         }
 
         function syncUI() {
-            // Raw Readings
             document.getElementById('raw-a0').innerText = Math.round(rawA0);
             document.getElementById('raw-a1').innerText = Math.round(rawA1);
 
-            // Percentages (Mapping 1023->0% to 200->100% approximately)
             const percA = Math.round(Math.max(0, Math.min(100, (1023 - rawA0) / 8)));
             const percB = Math.round(Math.max(0, Math.min(100, (1023 - rawA1) / 8)));
 
@@ -401,7 +396,6 @@
             document.getElementById('relay-status').innerText = isPumpOn ? "HIGH" : "LOW";
             document.getElementById('relay-status').className = `mono text-xl font-bold ${isPumpOn ? 'text-pink-500' : 'text-slate-600'}`;
 
-            // Hardware SVG Visuals
             if (isPumpOn) {
                 pinD8.setAttribute('fill', '#ec4899');
                 relayLed.setAttribute('fill', '#ef4444');
@@ -416,7 +410,6 @@
                 wireRelay.classList.remove('wire-active', 'opacity-100');
             }
 
-            // Sensor Wire Glows
             if (rawA0 > 650) wireA0.classList.add('wire-active', 'opacity-100');
             else wireA0.classList.remove('wire-active', 'opacity-100');
 
