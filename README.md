@@ -1,4 +1,4 @@
-# 🌱 Smart Irrigation AI System (Production-Level ML Project)
+# 🌱 Smart Irrigation AI System 
 
 ## 🚀 Executive Summary
 An AI-powered Smart Irrigation System that predicts irrigation requirements using real-time environmental and soil sensor data. The system optimizes water usage, improves crop yield, and enables data-driven smart agriculture.
@@ -115,4 +115,4 @@ A machine learning-based decision system that:
   "rainfall": 0.5,
   "soil_moisture_valley": 40,
   "soil_moisture_ridge": 70
-} what i can tell to recruter
+}
