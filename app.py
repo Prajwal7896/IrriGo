@@ -23,10 +23,6 @@ def get_db():
     conn.row_factory = sqlite3.Row
     return conn
 
-
-# ======================
-# INIT DB
-# ======================
 def init_db():
     conn = get_db()
     c = conn.cursor()
@@ -51,16 +47,10 @@ def init_db():
 init_db()
 
 
-# ======================
-# HELPERS
-# ======================
 def create_reset_token():
     return secrets.token_hex(16)
 
 
-# ======================
-# ROUTES
-# ======================
 @app.route('/')
 def home():
     return redirect(url_for('dashboard') if 'user' in session else url_for('login'))
@@ -71,9 +61,7 @@ def hardware_panel():
         return redirect(url_for('login'))
 
     return render_template('mech.html', user=session['user'])
-# ======================
-# REGISTER
-# ======================
+
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     if request.method == 'POST':
@@ -109,9 +97,6 @@ def register():
     return render_template('register.html')
 
 
-# ======================
-# LOGIN
-# ======================
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
@@ -149,7 +134,6 @@ def login():
 
                 return redirect(url_for('dashboard'))
 
-            # FAIL
             attempts = user["failed_attempts"] + 1
 
             if attempts >= MAX_ATTEMPTS:
@@ -181,28 +165,20 @@ def login():
     return render_template('login.html')
 
 
-# ======================
-# DASHBOARD
-# ======================
 @app.route('/dashboard')
 def dashboard():
     if 'user' not in session:
         return redirect(url_for('login'))
 
     return render_template('sdg-dark.html', user=session['user'])
-# Add this import at the top of app.py
 import joblib
 import pandas as pd
 
-# Load trained ML model once when Flask starts
 MODEL_PATH = "best_irrigation_model.pkl"
 irrigation_model = joblib.load(MODEL_PATH)
 print("✅ Irrigation ML model loaded successfully.")
 
 
-# ==========================================
-# SMART SENSOR API USING TRAINED PKL MODEL
-# ==========================================
 @app.route("/api/sensor", methods=["POST"])
 def sensor():
     try:
@@ -210,21 +186,14 @@ def sensor():
 
         print("Sensor Data Received:", data)
 
-        # IMPORTANT:
-        # Your trained model expects columns:
-        # temp, humidity, rain,
-        # soil_moisture_valley, soil_moisture_ridge,
-        # moisture_diff, avg_soil_moisture
-
         input_data = {
-            "temp": data.get("temperature", 0),   # map temperature -> temp
+            "temp": data.get("temperature", 0),  
             "humidity": data.get("humidity", 0),
-            "rain": data.get("rainfall", 0),      # map rainfall -> rain
+            "rain": data.get("rainfall", 0),   
             "soil_moisture_valley": data.get("soil_moisture_valley", 0),
             "soil_moisture_ridge": data.get("soil_moisture_ridge", 0),
         }
 
-        # Feature engineering (must match training code exactly)
         input_data["moisture_diff"] = (
             input_data["soil_moisture_valley"]
             - input_data["soil_moisture_ridge"]
@@ -235,23 +204,19 @@ def sensor():
             + input_data["soil_moisture_ridge"]
         ) / 2
 
-        # Convert to DataFrame
         df = pd.DataFrame([input_data])
 
         print("Model Input:")
         print(df)
 
-        # Predict
         prediction = irrigation_model.predict(df)[0]
 
-        # Probability (if supported)
         probability = None
         if hasattr(irrigation_model, "predict_proba"):
             probability = float(
                 irrigation_model.predict_proba(df)[0][1]
             )
 
-        # Human-readable output
         if prediction == 1:
             message = "💧 Water needed → Irrigation ON"
         else:
@@ -272,18 +237,11 @@ def sensor():
             "message": str(e)
         }), 500
 
-# ======================
-# LOGOUT
-# ======================
 @app.route('/logout')
 def logout():
     session.clear()
     return redirect(url_for('login'))
 
-
-# ======================
-# FORGOT PASSWORD
-# ======================
 @app.route('/forgot', methods=['GET', 'POST'])
 def forgot():
     if request.method == 'POST':
@@ -304,10 +262,6 @@ def forgot():
 
     return render_template('forgot.html')
 
-
-# ======================
-# RESET PASSWORD
-# ======================
 @app.route('/reset/<token>', methods=['GET', 'POST'])
 def reset(token):
     if request.method == 'POST':
@@ -334,9 +288,5 @@ def reset(token):
     </form>
     '''
 
-
-# ======================
-# RUN
-# ======================
 if __name__ == "__main__":
     app.run(debug=True)
