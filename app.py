@@ -1,16 +1,31 @@
 from flask import Flask, jsonify, render_template, request, redirect, url_for, session, flash
 from werkzeug.security import generate_password_hash, check_password_hash
 from datetime import datetime, timedelta
-import sqlite3
+import os
+from flask_sqlalchemy import SQLAlchemy
 import secrets
+from dotenv import load_dotenv
+
+
 
 app = Flask(__name__)
-
 app.secret_key = "super-secret-key-change-this"
+
+load_dotenv()
+
+DATABASE_URL = os.getenv("DATABASE_URL")
+
+if DATABASE_URL and DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg2://", 1)
+
+app.config["SQLALCHEMY_DATABASE_URI"] = DATABASE_URL
+app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
+
+db = SQLAlchemy(app)
 
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
-    SESSION_COOKIE_SECURE=False,
+    SESSION_COOKIE_SECURE=True,
     SESSION_COOKIE_SAMESITE='Lax',
     PERMANENT_SESSION_LIFETIME=timedelta(minutes=30)
 )
@@ -18,49 +33,29 @@ app.config.update(
 MAX_ATTEMPTS = 5
 
 
-def get_db():
-    conn = sqlite3.connect("database.db")
-    conn.row_factory = sqlite3.Row
-    return conn
+class User(db.Model):
+    __tablename__ = "users"
 
+    id = db.Column(db.Integer, primary_key=True)
+    username = db.Column(db.String(80), unique=True, nullable=False)
+    password = db.Column(db.String(255), nullable=False)
+    farmer_id = db.Column(db.String(120), nullable=False)
+    failed_attempts = db.Column(db.Integer, default=0)
+    is_locked = db.Column(db.Boolean, default=False)
+    reset_token = db.Column(db.String(120))
+    last_login = db.Column(db.String(120))
 
-# ======================
-# INIT DB
-# ======================
-def init_db():
-    conn = get_db()
-    c = conn.cursor()
+with app.app_context():
+    try:
+        db.create_all()
+        print("DB initialized")
+    except Exception as e:
+        print("DB init failed:", e)
 
-    c.execute("""
-    CREATE TABLE IF NOT EXISTS users (
-        id INTEGER PRIMARY KEY AUTOINCREMENT,
-        username TEXT UNIQUE,
-        password TEXT,
-        farmer_id TEXT,
-        failed_attempts INTEGER DEFAULT 0,
-        is_locked INTEGER DEFAULT 0,
-        reset_token TEXT,
-        last_login TEXT
-    )
-    """)
-
-    conn.commit()
-    conn.close()
-
-
-init_db()
-
-
-# ======================
-# HELPERS
-# ======================
 def create_reset_token():
     return secrets.token_hex(16)
 
 
-# ======================
-# ROUTES
-# ======================
 @app.route('/')
 def home():
     return redirect(url_for('dashboard') if 'user' in session else url_for('login'))
@@ -71,9 +66,6 @@ def hardware_panel():
         return redirect(url_for('login'))
 
     return render_template('mech.html', user=session['user'])
-# ======================
-# REGISTER
-# ======================
 @app.route('/register', methods=['GET', 'POST'])
 def register():
     if request.method == 'POST':
@@ -87,16 +79,14 @@ def register():
             return redirect(url_for('register'))
 
         try:
-            conn = get_db()
-            c = conn.cursor()
+            user = User(
+                username=username,
+                password=generate_password_hash(password),
+                farmer_id=farmer_id
+            )
 
-            c.execute("""
-                INSERT INTO users (username, password, farmer_id)
-                VALUES (?, ?, ?)
-            """, (username, generate_password_hash(password), farmer_id))
-
-            conn.commit()
-            conn.close()
+            db.session.add(user)
+            db.session.commit()
 
             flash("Registration successful!", "success")
             return redirect(url_for('login'))
@@ -109,9 +99,6 @@ def register():
     return render_template('register.html')
 
 
-# ======================
-# LOGIN
-# ======================
 @app.route('/login', methods=['GET', 'POST'])
 def login():
     if request.method == 'POST':
@@ -119,60 +106,33 @@ def login():
         password = request.form['password']
 
         try:
-            conn = get_db()
-            c = conn.cursor()
-
-            c.execute("""
-                SELECT password, failed_attempts, is_locked
-                FROM users WHERE username=?
-            """, (username,))
-            user = c.fetchone()
+            user = User.query.filter_by(username=username).first()
 
             if not user:
                 return "Invalid credentials"
 
-            if user["is_locked"] == 1:
+            if user.is_locked:
                 return "Account locked. Contact admin."
 
-            if check_password_hash(user["password"], password):
-                c.execute("""
-                    UPDATE users
-                    SET failed_attempts=0, last_login=?
-                    WHERE username=?
-                """, (datetime.now().isoformat(), username))
+            if check_password_hash(user.password, password):
+                user.failed_attempts = 0
+                user.last_login = datetime.now().isoformat()
 
-                conn.commit()
-                conn.close()
+                db.session.commit()
 
                 session['user'] = username
                 session.permanent = True
 
                 return redirect(url_for('dashboard'))
 
-            # FAIL
-            attempts = user["failed_attempts"] + 1
+            user.failed_attempts += 1
 
-            if attempts >= MAX_ATTEMPTS:
-                c.execute("""
-                    UPDATE users
-                    SET failed_attempts=?, is_locked=1
-                    WHERE username=?
-                """, (attempts, username))
+            if user.failed_attempts >= MAX_ATTEMPTS:
+                user.is_locked = True
 
-                conn.commit()
-                conn.close()
-                return "Account locked!"
+            db.session.commit()
 
-            c.execute("""
-                UPDATE users
-                SET failed_attempts=?
-                WHERE username=?
-            """, (attempts, username))
-
-            conn.commit()
-            conn.close()
-
-            return f"Invalid credentials ({attempts}/{MAX_ATTEMPTS})"
+            return f"Invalid credentials ({user.failed_attempts}/{MAX_ATTEMPTS})"
 
         except Exception as e:
             print(e)
@@ -181,50 +141,46 @@ def login():
     return render_template('login.html')
 
 
-# ======================
-# DASHBOARD
-# ======================
 @app.route('/dashboard')
 def dashboard():
     if 'user' not in session:
         return redirect(url_for('login'))
 
     return render_template('sdg-dark.html', user=session['user'])
-# Add this import at the top of app.py
 import joblib
 import pandas as pd
 
-# Load trained ML model once when Flask starts
 MODEL_PATH = "best_irrigation_model.pkl"
-irrigation_model = joblib.load(MODEL_PATH)
-print("✅ Irrigation ML model loaded successfully.")
+irrigation_model = None
+
+try:
+    irrigation_model = joblib.load(MODEL_PATH)
+    print("✅ ML model loaded")
+except Exception as e:
+    print("❌ Model load failed:", e)
 
 
-# ==========================================
-# SMART SENSOR API USING TRAINED PKL MODEL
-# ==========================================
 @app.route("/api/sensor", methods=["POST"])
 def sensor():
     try:
         data = request.get_json()
-
+        if irrigation_model is None:
+            return jsonify({
+                "status": "error",
+                "message": "Model not loaded"
+            }), 500
+        
         print("Sensor Data Received:", data)
 
-        # IMPORTANT:
-        # Your trained model expects columns:
-        # temp, humidity, rain,
-        # soil_moisture_valley, soil_moisture_ridge,
-        # moisture_diff, avg_soil_moisture
 
         input_data = {
-            "temp": data.get("temperature", 0),   # map temperature -> temp
+            "temp": data.get("temperature", 0),
             "humidity": data.get("humidity", 0),
-            "rain": data.get("rainfall", 0),      # map rainfall -> rain
+            "rain": data.get("rainfall", 0),
             "soil_moisture_valley": data.get("soil_moisture_valley", 0),
             "soil_moisture_ridge": data.get("soil_moisture_ridge", 0),
         }
 
-        # Feature engineering (must match training code exactly)
         input_data["moisture_diff"] = (
             input_data["soil_moisture_valley"]
             - input_data["soil_moisture_ridge"]
@@ -235,23 +191,19 @@ def sensor():
             + input_data["soil_moisture_ridge"]
         ) / 2
 
-        # Convert to DataFrame
         df = pd.DataFrame([input_data])
 
         print("Model Input:")
         print(df)
 
-        # Predict
         prediction = irrigation_model.predict(df)[0]
 
-        # Probability (if supported)
         probability = None
         if hasattr(irrigation_model, "predict_proba"):
             probability = float(
                 irrigation_model.predict_proba(df)[0][1]
             )
 
-        # Human-readable output
         if prediction == 1:
             message = "💧 Water needed → Irrigation ON"
         else:
@@ -272,71 +224,51 @@ def sensor():
             "message": str(e)
         }), 500
 
-# ======================
-# LOGOUT
-# ======================
 @app.route('/logout')
 def logout():
     session.clear()
     return redirect(url_for('login'))
 
 
-# ======================
-# FORGOT PASSWORD
-# ======================
 @app.route('/forgot', methods=['GET', 'POST'])
 def forgot():
     if request.method == 'POST':
         username = request.form['username']
         token = create_reset_token()
 
-        conn = get_db()
-        c = conn.cursor()
+        user = User.query.filter_by(username=username).first()
 
-        c.execute("""
-            UPDATE users SET reset_token=? WHERE username=?
-        """, (token, username))
-
-        conn.commit()
-        conn.close()
+        if user:
+            user.reset_token = token
+            db.session.commit()
 
         return f"Reset link: /reset/{token}"
 
     return render_template('forgot.html')
 
 
-# ======================
-# RESET PASSWORD
-# ======================
 @app.route('/reset/<token>', methods=['GET', 'POST'])
 def reset(token):
     if request.method == 'POST':
         new_password = request.form['password']
 
-        conn = get_db()
-        c = conn.cursor()
+        user = User.query.filter_by(reset_token=token).first()
 
-        c.execute("""
-            UPDATE users
-            SET password=?, reset_token=NULL
-            WHERE reset_token=?
-        """, (generate_password_hash(new_password), token))
+        if user:
+            user.password = generate_password_hash(new_password)
+            user.reset_token = None
 
-        conn.commit()
-        conn.close()
+            db.session.commit()
 
         return redirect(url_for('login'))
 
     return '''
     <form method="POST">
-        <input type="password" name="password" placeholder="New Password" required>
+        <input type="password" name="password" required>
         <button type="submit">Reset</button>
     </form>
     '''
 
 
-# ======================
-# RUN
-# ======================
 if __name__ == "__main__":
     app.run(debug=True)

@@ -154,7 +154,6 @@ function togglePassword() {
     pass.type = pass.type === "password" ? "text" : "password";
 }
 
-// Password strength checker
 document.getElementById("password").addEventListener("input", function () {
     const val = this.value;
     const strengthText = document.getElementById("strengthText");
@@ -204,7 +203,6 @@ function validateForm() {
         return false;
     }
 
-    // Loading state
     btn.innerText = "Creating account...";
     btn.disabled = true;
 
