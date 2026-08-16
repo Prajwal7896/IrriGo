@@ -1,30 +1,45 @@
-# 🌱 Smart Irrigation AI System 
+# 🌱 Smart Irrigation AI System
 
 ## 🚀 Executive Summary
-An AI-powered Smart Irrigation System that predicts irrigation requirements using real-time environmental and soil sensor data. The system optimizes water usage, improves crop yield, and enables data-driven smart agriculture.
+
+An intelligent AI-powered irrigation management system designed to make **data-driven irrigation decisions** using soil and environmental conditions. The system analyzes real-time sensor inputs such as soil moisture, temperature, humidity, and rainfall to determine whether irrigation should be **ON or OFF**.
+
+The system combines **Machine Learning, Flask REST APIs, real-time sensor integration, and a web-based dashboard** to provide an automated and scalable smart agriculture solution.
 
 ---
 
 ## 🎯 Problem Statement
-Traditional irrigation systems rely on manual judgment, leading to:
+
+Conventional irrigation practices often depend on fixed schedules or manual decisions. This can result in inefficient water usage and inconsistent crop conditions.
 
 | Issue | Impact |
 |------|--------|
-| Over-irrigation | Water wastage, soil degradation |
-| Under-irrigation | Crop loss, low yield |
-| No automation | High labor dependency |
-| No prediction system | Inefficient farming decisions |
+| Over-irrigation | Excessive water consumption |
+| Under-irrigation | Crop stress and reduced productivity |
+| Manual irrigation | Increased labor requirements |
+| Fixed irrigation schedules | Cannot adapt to changing weather |
+| Lack of soil monitoring | Poor understanding of actual water requirements |
+| No intelligent prediction | Irrigation decisions are less accurate |
+| Uneven field conditions | Different areas may require different amounts of water |
 
 ---
 
 ## 💡 Proposed Solution
-A machine learning-based decision system that:
 
-- Collects sensor inputs (temperature, humidity, rainfall, soil moisture)
-- Processes data using trained ML models
-- Predicts irrigation requirement (ON/OFF)
-- Displays real-time insights via web dashboard
-- Can be extended to IoT-based automation system
+The proposed system uses an **AI-based irrigation prediction engine** to analyze multiple sensor parameters and determine the irrigation requirement.
+
+The system:
+
+- Collects soil moisture from different field locations
+- Monitors temperature and atmospheric humidity
+- Detects rainfall conditions
+- Calculates additional soil-moisture features
+- Sends sensor data to a Flask REST API
+- Processes the data through a trained ML pipeline
+- Predicts whether water is required
+- Provides an irrigation ON/OFF decision
+- Displays results through a web dashboard
+- Can be connected to a relay and water pump for automation
 
 ---
 
@@ -32,87 +47,55 @@ A machine learning-based decision system that:
 
 ### 📊 Models Evaluated
 
-| Model                | Accuracy | F1 Score | Status |
-|---------------------|----------|----------|--------|
-| Decision Tree       | 1.0000   | 1.0000   | 🏆 Best |
-| Random Forest       | 1.0000   | 1.0000   | Strong |
-| Gradient Boosting   | 1.0000   | 1.0000   | Strong |
-| Extra Trees         | 0.9985   | 0.9985   | Strong |
-| SVM                 | 0.9920   | 0.9920   | Good |
-| KNN                 | 0.9890   | 0.9891   | Good |
-| Logistic Regression | 0.9675   | 0.9676   | Baseline |
-| Gaussian NB         | 0.8315   | 0.8654   | Weak |
+| Model | Accuracy | Weighted F1 Score | Status |
+|------|----------|-------------------|--------|
+| Logistic Regression | 97.20% | 97.20% | 🏆 Best |
+| SVM | 97.10% | 97.10% | Strong |
+| Gradient Boosting | 97.05% | 97.05% | Strong |
+| Random Forest | 96.90% | 96.90% | Strong |
+| Gaussian NB | 96.75% | 96.75% | Good |
+| Extra Trees | 96.75% | 96.75% | Good |
+| KNN | 96.70% | 96.70% | Good |
+| Decision Tree | 95.70% | 95.70% | Baseline |
 
 ---
 
 ## 🏆 Final Model Selection
 
-| Parameter        | Value |
-|-----------------|------|
-| Selected Model  | Decision Tree |
-| Accuracy        | 100% |
-| F1 Score        | 1.0 |
-| Model File      | best_irrigation_model.pkl |
-| Reason          | Highest accuracy + interpretability |
+| Parameter | Value |
+|----------|-------|
+| Selected Model | Logistic Regression |
+| Accuracy | 97.20% |
+| Weighted Precision | 97.20% |
+| Weighted Recall | 97.20% |
+| Weighted F1 Score | 97.20% |
+| Water Precision | 97.29% |
+| Water Recall | 97.10% |
+| Water F1 Score | 97.20% |
+| Model File | `best_irrigation_model.pkl` |
+| Prediction Type | Binary Classification |
+| Class 0 | Irrigation NOT Required |
+| Class 1 | Irrigation Required |
 
 ---
 
-## 🔍 Feature Engineering
+## 🔍 Input Features
 
-| Feature                | Importance |
-|------------------------|------------|
-| Humidity              | 0.5349 |
-| Rainfall              | 0.2780 |
-| Soil Moisture Ridge   | 0.1869 |
-| Temperature           | 0.0000 |
-| Soil Moisture Valley  | 0.0000 |
-
----
-
-## 🧪 Sample Inference
-
-### Input Data
-
-| Feature | Value |
-|--------|------|
-| Soil Moisture Ridge | 73 |
-| Soil Moisture Valley | 68 |
-| Temperature | 39°C |
-| Humidity | 41% |
-| Rainfall | 1 mm |
-
-### Output Prediction
-
-| Result |
-|--------|
-| 🌱 Irrigation: NOT REQUIRED (0) |
+| Feature | Description |
+|--------|-------------|
+| Soil Moisture Ridge | Moisture percentage measured in ridge area |
+| Soil Moisture Valley | Moisture percentage measured in valley area |
+| Temperature | Current environmental temperature |
+| Humidity | Relative atmospheric humidity |
+| Rainfall | Current/recent rainfall measurement |
+| Moisture Difference | Difference between valley and ridge moisture |
+| Average Soil Moisture | Average moisture across measured locations |
 
 ---
 
-## 🏗️ System Architecture
+## ⚙️ Feature Engineering
 
-| Layer | Technology |
-|------|------------|
-| Frontend | HTML, Tailwind CSS, JavaScript |
-| Backend | Flask (Python) |
-| ML Engine | Scikit-learn |
-| Model Storage | Pickle (.pkl) |
-| API Layer | REST API (/api/sensor) |
+### Moisture Difference
 
----
-
-## 🌐 API Design
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| /api/sensor | POST | Accepts sensor data and returns prediction |
-
-### Request Format
-```json
-{
-  "temperature": 28.5,
-  "humidity": 65,
-  "rainfall": 0.5,
-  "soil_moisture_valley": 40,
-  "soil_moisture_ridge": 70
-}
+```python
+moisture_diff = soil_moisture_valley - soil_moisture_ridge
