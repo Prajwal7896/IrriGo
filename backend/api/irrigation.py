@@ -1,6 +1,7 @@
 from flask import Blueprint, request, jsonify
 import joblib
 import pandas as pd
+from pathlib import Path
 
 
 # ============================================================
@@ -14,24 +15,55 @@ irrigation_routes = Blueprint(
 
 
 # ============================================================
+# PROJECT PATHS
+# ============================================================
+
+BASE_DIR = Path(__file__).resolve().parent
+
+MODEL_PATH = (
+    BASE_DIR.parent
+    / "model"
+    / "best_irrigation_model.pkl"
+)
+
+
+# ============================================================
 # LOAD ML MODEL
 # ============================================================
 
-MODEL_PATH = "best_irrigation_model.pkl"
-
 irrigation_model = None
 
+print("=" * 60)
+print("IRRIGATION ML MODEL")
+print("=" * 60)
+
+print(f"API directory : {BASE_DIR}")
+print(f"Model path    : {MODEL_PATH}")
+print(f"Model exists  : {MODEL_PATH.exists()}")
+
 try:
+
+    if not MODEL_PATH.exists():
+        raise FileNotFoundError(
+            f"Model file not found:\n{MODEL_PATH}"
+        )
 
     irrigation_model = joblib.load(
         MODEL_PATH
     )
 
     print("✅ ML model loaded successfully")
+    print(
+        f"Model type   : "
+        f"{type(irrigation_model).__name__}"
+    )
 
 except Exception as e:
 
-    print("❌ Model load failed:", e)
+    print("❌ Model load failed:")
+    print(e)
+
+print("=" * 60)
 
 
 # ============================================================
@@ -46,11 +78,11 @@ def sensor():
 
     try:
 
-        # ----------------------------------------------------
-        # Get JSON data
-        # ----------------------------------------------------
+        # ====================================================
+        # GET JSON DATA
+        # ====================================================
 
-        data = request.get_json()
+        data = request.get_json(silent=True)
 
         if not data:
 
@@ -59,96 +91,236 @@ def sensor():
                 "message": "No sensor data received"
             }), 400
 
-        # ----------------------------------------------------
-        # Check model
-        # ----------------------------------------------------
+
+        # ====================================================
+        # CHECK MODEL
+        # ====================================================
 
         if irrigation_model is None:
 
             return jsonify({
                 "status": "error",
-                "message": "Model not loaded"
+                "message": "ML model is not loaded"
             }), 500
 
-        print(
-            "Sensor Data Received:",
-            data
+
+        print("\n" + "=" * 60)
+        print("SENSOR DATA RECEIVED")
+        print("=" * 60)
+
+        print(data)
+
+
+        # ====================================================
+        # REQUIRED SENSOR VALUES
+        # ====================================================
+
+        required_fields = [
+            "soil_moisture_ridge",
+            "soil_moisture_valley",
+            "temperature",
+            "humidity",
+            "rainfall"
+        ]
+
+
+        missing_fields = [
+            field
+            for field in required_fields
+            if field not in data
+        ]
+
+
+        if missing_fields:
+
+            return jsonify({
+
+                "status": "error",
+
+                "message":
+                    "Missing sensor values",
+
+                "missing_fields":
+                    missing_fields
+
+            }), 400
+
+
+        # ====================================================
+        # CONVERT SENSOR VALUES
+        # ====================================================
+
+        try:
+
+            soil_moisture_ridge = float(
+                data["soil_moisture_ridge"]
+            )
+
+            soil_moisture_valley = float(
+                data["soil_moisture_valley"]
+            )
+
+            temperature = float(
+                data["temperature"]
+            )
+
+            humidity = float(
+                data["humidity"]
+            )
+
+            rainfall = float(
+                data["rainfall"]
+            )
+
+        except (ValueError, TypeError):
+
+            return jsonify({
+
+                "status": "error",
+
+                "message":
+                    "Sensor values must be numeric"
+
+            }), 400
+
+
+        # ====================================================
+        # BASIC SENSOR VALIDATION
+        # ====================================================
+
+        if not 0 <= soil_moisture_ridge <= 100:
+
+            return jsonify({
+
+                "status": "error",
+
+                "message":
+                    "soil_moisture_ridge must be between 0 and 100"
+
+            }), 400
+
+
+        if not 0 <= soil_moisture_valley <= 100:
+
+            return jsonify({
+
+                "status": "error",
+
+                "message":
+                    "soil_moisture_valley must be between 0 and 100"
+
+            }), 400
+
+
+        if not 0 <= humidity <= 100:
+
+            return jsonify({
+
+                "status": "error",
+
+                "message":
+                    "humidity must be between 0 and 100"
+
+            }), 400
+
+
+        if temperature < -50 or temperature > 70:
+
+            return jsonify({
+
+                "status": "error",
+
+                "message":
+                    "Invalid temperature value"
+
+            }), 400
+
+
+        if rainfall < 0:
+
+            return jsonify({
+
+                "status": "error",
+
+                "message":
+                    "rainfall cannot be negative"
+
+            }), 400
+
+
+        # ====================================================
+        # FEATURE ENGINEERING
+        # ====================================================
+
+        moisture_diff = (
+            soil_moisture_valley
+            -
+            soil_moisture_ridge
         )
 
-        # ----------------------------------------------------
-        # Prepare input
-        # ----------------------------------------------------
+
+        avg_soil_moisture = (
+            soil_moisture_valley
+            +
+            soil_moisture_ridge
+        ) / 2
+
+
+        # ====================================================
+        # CREATE MODEL INPUT
+        # ====================================================
 
         input_data = {
 
-            "temp": data.get(
-                "temperature",
-                0
-            ),
+            "soil_moisture_ridge":
+                soil_moisture_ridge,
 
-            "humidity": data.get(
-                "humidity",
-                0
-            ),
+            "soil_moisture_valley":
+                soil_moisture_valley,
 
-            "rain": data.get(
-                "rainfall",
-                0
-            ),
+            "temp":
+                temperature,
 
-            "soil_moisture_valley": data.get(
-                "soil_moisture_valley",
-                0
-            ),
+            "humidity":
+                humidity,
 
-            "soil_moisture_ridge": data.get(
-                "soil_moisture_ridge",
-                0
-            )
+            "rain":
+                rainfall,
+
+            "moisture_diff":
+                moisture_diff,
+
+            "avg_soil_moisture":
+                avg_soil_moisture
         }
 
-        # ----------------------------------------------------
-        # Feature engineering
-        # ----------------------------------------------------
-
-        input_data["moisture_diff"] = (
-
-            input_data["soil_moisture_valley"]
-            -
-            input_data["soil_moisture_ridge"]
-
-        )
-
-        input_data["avg_soil_moisture"] = (
-
-            input_data["soil_moisture_valley"]
-            +
-            input_data["soil_moisture_ridge"]
-
-        ) / 2
-
-        # ----------------------------------------------------
-        # Create DataFrame
-        # ----------------------------------------------------
 
         df = pd.DataFrame(
             [input_data]
         )
 
-        print("Model Input:")
+
+        print("\nMODEL INPUT")
         print(df)
 
-        # ----------------------------------------------------
-        # Prediction
-        # ----------------------------------------------------
+
+        # ====================================================
+        # PREDICTION
+        # ====================================================
 
         prediction = irrigation_model.predict(
             df
         )[0]
 
-        # ----------------------------------------------------
-        # Prediction probability
-        # ----------------------------------------------------
+
+        prediction = int(
+            prediction
+        )
+
+
+        # ====================================================
+        # PREDICTION PROBABILITY
+        # ====================================================
 
         probability = None
 
@@ -157,16 +329,50 @@ def sensor():
             "predict_proba"
         ):
 
-            probability = float(
+            probabilities = (
                 irrigation_model
-                .predict_proba(df)[0][1]
+                .predict_proba(df)
             )
 
-        # ----------------------------------------------------
-        # Generate message
-        # ----------------------------------------------------
+
+            # -----------------------------------------------
+            # Safely find probability for class 1
+            # -----------------------------------------------
+
+            if hasattr(
+                irrigation_model,
+                "classes_"
+            ):
+
+                classes = list(
+                    irrigation_model.classes_
+                )
+
+            else:
+
+                classes = [0, 1]
+
+
+            if 1 in classes:
+
+                water_index = classes.index(1)
+
+                probability = float(
+                    probabilities[
+                        0
+                    ][
+                        water_index
+                    ]
+                )
+
+
+        # ====================================================
+        # IRRIGATION DECISION
+        # ====================================================
 
         if prediction == 1:
+
+            irrigation_status = "ON"
 
             message = (
                 "💧 Water needed → "
@@ -175,41 +381,111 @@ def sensor():
 
         else:
 
+            irrigation_status = "OFF"
+
             message = (
                 "✅ No water needed → "
                 "Irrigation OFF"
             )
 
-        # ----------------------------------------------------
-        # Response
-        # ----------------------------------------------------
 
-        return jsonify({
+        # ====================================================
+        # RESPONSE
+        # ====================================================
 
-            "status": "success",
+        response = {
 
-            "prediction": int(
-                prediction
-            ),
+            "status":
+                "success",
 
-            "probability": probability,
+            "prediction":
+                prediction,
 
-            "message": message,
+            "irrigation":
+                irrigation_status,
 
-            "input": input_data
-        })
+            "probability":
+                probability,
+
+            "message":
+                message,
+
+            "sensor_data": {
+
+                "soil_moisture_ridge":
+                    soil_moisture_ridge,
+
+                "soil_moisture_valley":
+                    soil_moisture_valley,
+
+                "temperature":
+                    temperature,
+
+                "humidity":
+                    humidity,
+
+                "rainfall":
+                    rainfall
+            },
+
+            "features": {
+
+                "moisture_diff":
+                    moisture_diff,
+
+                "avg_soil_moisture":
+                    avg_soil_moisture
+            }
+        }
+
+
+        # ====================================================
+        # PRINT RESULT
+        # ====================================================
+
+        print("\n" + "=" * 60)
+        print("PREDICTION RESULT")
+        print("=" * 60)
+
+        print(
+            f"Prediction    : {prediction}"
+        )
+
+        print(
+            f"Irrigation    : {irrigation_status}"
+        )
+
+        print(
+            f"Probability   : {probability}"
+        )
+
+        print(
+            f"Message       : {message}"
+        )
+
+        print("=" * 60)
+
+
+        return jsonify(
+            response
+        )
+
+
+    # ========================================================
+    # ERROR HANDLING
+    # ========================================================
 
     except Exception as e:
 
-        print(
-            "Prediction Error:",
-            e
-        )
+        print("\n❌ Prediction Error:")
+        print(e)
 
         return jsonify({
 
-            "status": "error",
+            "status":
+                "error",
 
-            "message": str(e)
+            "message":
+                str(e)
 
         }), 500

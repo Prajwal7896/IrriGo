@@ -1,5 +1,7 @@
+from pathlib import Path
+
 from flask import Flask, render_template, redirect, url_for, session
-from datetime import timedelta
+
 from config import configure_app
 from models import db
 from auth import auth_routes
@@ -7,10 +9,23 @@ from irrigation import irrigation_routes
 
 
 # ============================================================
+# PROJECT PATHS
+# ============================================================
+
+BASE_DIR = Path(__file__).resolve().parent
+PROJECT_ROOT = BASE_DIR.parent.parent
+
+TEMPLATES_DIR = PROJECT_ROOT / "templates"
+
+
+# ============================================================
 # CREATE FLASK APP
 # ============================================================
 
-app = Flask(__name__)
+app = Flask(
+    __name__,
+    template_folder=str(TEMPLATES_DIR)
+)
 
 
 # ============================================================
@@ -28,7 +43,7 @@ db.init_app(app)
 
 
 # ============================================================
-# REGISTER ROUTES
+# REGISTER BLUEPRINTS
 # ============================================================
 
 app.register_blueprint(auth_routes)
@@ -40,10 +55,15 @@ app.register_blueprint(irrigation_routes)
 # ============================================================
 
 with app.app_context():
+
     try:
+
         db.create_all()
+
         print("✅ Database initialized")
+
     except Exception as e:
+
         print("❌ Database initialization failed:", e)
 
 
@@ -55,9 +75,14 @@ with app.app_context():
 def home():
 
     if "user" in session:
-        return redirect(url_for("dashboard"))
 
-    return redirect(url_for("login"))
+        return redirect(
+            url_for("dashboard")
+        )
+
+    return redirect(
+        url_for("auth.login")
+    )
 
 
 # ============================================================
@@ -68,7 +93,10 @@ def home():
 def dashboard():
 
     if "user" not in session:
-        return redirect(url_for("login"))
+
+        return redirect(
+            url_for("auth.login")
+        )
 
     return render_template(
         "sdg-dark.html",
@@ -84,7 +112,10 @@ def dashboard():
 def hardware_panel():
 
     if "user" not in session:
-        return redirect(url_for("login"))
+
+        return redirect(
+            url_for("auth.login")
+        )
 
     return render_template(
         "mech.html",
@@ -101,7 +132,9 @@ def logout():
 
     session.clear()
 
-    return redirect(url_for("login"))
+    return redirect(
+        url_for("auth.login")
+    )
 
 
 # ============================================================
